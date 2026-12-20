@@ -1,0 +1,6 @@
+.superpowers/
+__pycache__/
+*.pyc
+dist/
+.pytest_cache/
+build_cache/

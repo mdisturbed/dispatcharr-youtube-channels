@@ -1,0 +1,162 @@
+{
+  "manifest_version": 1,
+  "name": "YouTube Channels",
+  "version": "0.2.0",
+  "description": "Turns each listed YouTube channel into a TV-style channel that loops its newest videos from files stored on this server, with guide data.",
+  "author": "mdisturbed",
+  "license": "MIT",
+  "min_dispatcharr_version": "v0.34.0",
+  "capabilities": [
+    "persistent_service",
+    "network_listener",
+    "subprocess",
+    "outbound_network",
+    "filesystem_write",
+    "background_tasks"
+  ],
+  "fields": [
+    {
+      "id": "about",
+      "label": "How it works",
+      "type": "info",
+      "description": "List YouTube channels, press Preview, then Apply. Videos are fetched and stored on this server; each channel plays them back to back. Only channels this plugin created are ever changed or removed."
+    },
+    {
+      "id": "channels",
+      "label": "YouTube channels",
+      "type": "text",
+      "default": "",
+      "help_text": "One per line: @handle, or @handle=3005 to pin a channel number."
+    },
+    {
+      "id": "group",
+      "label": "Channel group",
+      "type": "string",
+      "default": "YouTube"
+    },
+    {
+      "id": "start_number",
+      "label": "Starting channel number",
+      "type": "number",
+      "default": 3000
+    },
+    {
+      "id": "keep",
+      "label": "Videos kept per channel",
+      "type": "number",
+      "default": 20,
+      "help_text": "Newest first. Older videos are removed as new ones arrive."
+    },
+    {
+      "id": "max_height",
+      "label": "Maximum resolution",
+      "type": "select",
+      "default": "720",
+      "options": [
+        {
+          "value": "480",
+          "label": "480p"
+        },
+        {
+          "value": "720",
+          "label": "720p"
+        },
+        {
+          "value": "1080",
+          "label": "1080p"
+        },
+        {
+          "value": "1440",
+          "label": "1440p"
+        },
+        {
+          "value": "2160",
+          "label": "2160p (4K)"
+        }
+      ],
+      "help_text": "Picture size fetched, stored and played. Every video on a channel is stored at this size so they join cleanly; changing it re-fetches stored videos on the next refresh. Larger sizes take more space and time."
+    },
+    {
+      "id": "cap_gb",
+      "label": "Total storage cap (GB)",
+      "type": "number",
+      "default": 50
+    },
+    {
+      "id": "skip_shorts",
+      "label": "Skip Shorts (under 90 seconds)",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "id": "max_hours",
+      "label": "Longest video to fetch (hours)",
+      "type": "number",
+      "default": 4
+    },
+    {
+      "id": "check_minutes",
+      "label": "Check for new videos every (minutes)",
+      "type": "number",
+      "default": 60
+    },
+    {
+      "id": "storage_dir",
+      "label": "Storage folder",
+      "type": "string",
+      "default": "/data/youtube-channels",
+      "help_text": "A folder inside the container used only by this plugin. It must be empty the first time. Remove deletes it."
+    },
+    {
+      "id": "port",
+      "label": "Local port",
+      "type": "number",
+      "default": 8799,
+      "help_text": "Used inside the container only. Change it only if something else uses it."
+    }
+  ],
+  "actions": [
+    {
+      "id": "preview",
+      "label": "Preview",
+      "button_label": "Preview",
+      "button_color": "blue",
+      "button_variant": "outline",
+      "description": "Shows the channels and numbers Apply would create. Changes nothing."
+    },
+    {
+      "id": "apply",
+      "label": "Apply",
+      "button_label": "Apply",
+      "button_color": "green",
+      "description": "Creates or updates the channels, and removes channels taken off the list."
+    },
+    {
+      "id": "refresh",
+      "label": "Refresh now",
+      "button_label": "Refresh",
+      "button_color": "blue",
+      "async": true,
+      "description": "Fetches new videos now. Runs in the background; this also runs by itself."
+    },
+    {
+      "id": "status",
+      "label": "Status",
+      "button_label": "Status",
+      "button_color": "gray",
+      "description": "What each channel has stored, what is on now, and the last error."
+    },
+    {
+      "id": "remove",
+      "label": "Remove",
+      "button_label": "Remove",
+      "button_color": "red",
+      "description": "Deletes this plugin's channels, guide entries and stored videos.",
+      "confirm": {
+        "required": true,
+        "title": "Remove all YouTube channels and stored videos?",
+        "message": "This deletes the channels this plugin created and its storage folder. It cannot be undone."
+      }
+    }
+  ]
+}
