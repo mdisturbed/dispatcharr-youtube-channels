@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "name": "YouTube Channels",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Turns each listed YouTube channel into a TV-style channel that loops its newest videos from files stored on this server, with guide data.",
   "author": "mdisturbed",
   "license": "MIT",
@@ -12,7 +12,8 @@
     "subprocess",
     "outbound_network",
     "filesystem_write",
-    "background_tasks"
+    "background_tasks",
+    "external_dependencies"
   ],
   "fields": [
     {
@@ -104,8 +105,8 @@
       "id": "storage_dir",
       "label": "Storage folder",
       "type": "string",
-      "default": "/data/youtube-channels",
-      "help_text": "A folder inside the container used only by this plugin. It must be empty the first time. Remove deletes it."
+      "default": "",
+      "help_text": "Leave empty to keep videos in Dispatcharr's own data folder for this plugin. To use another folder inside the container, such as a larger disk mapped in, enter its path; it must be empty the first time. Installs that already store videos in /data/youtube-channels keep using it. Remove deletes the folder in use."
     },
     {
       "id": "port",

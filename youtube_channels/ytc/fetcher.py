@@ -64,21 +64,48 @@ def _classify(text: str) -> str:
     return "other"
 
 
+def runnable_copy(src: Path, tools_dir):
+    """Return a runnable copy of a bundled program in the plugin's data folder, or None.
+
+    The code folder is treated as read-only and Dispatcharr's ZIP import does not keep the
+    executable bit, so the program is copied to tools_dir and made executable there. The
+    copy is refreshed whenever the bundled file changes (for example after an upgrade).
+    """
+    src = Path(src)
+    if tools_dir is None or not src.is_file():
+        return None
+    dst = Path(tools_dir) / src.name
+    try:
+        with open(src, "rb") as fh:
+            data = fh.read()
+        current = None
+        if dst.is_file():
+            with open(dst, "rb") as fh:
+                current = fh.read()
+        if current != data:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(f"{dst.name}.{os.getpid()}.new")
+            with open(tmp, "wb") as fh:
+                fh.write(data)
+            os.chmod(tmp, 0o755)
+            os.replace(tmp, dst)
+        elif not os.access(dst, os.X_OK):
+            os.chmod(dst, 0o755)
+        return dst
+    except OSError:
+        return None
+
+
 class Fetcher:
-    def __init__(self, bin_dir, run=subprocess.run):
+    def __init__(self, bin_dir, run=subprocess.run, tools_dir=None):
         self.bin_dir = Path(bin_dir)
         self._run = run
-        self.ytdlp = self.bin_dir / "yt-dlp"
-        self.qjs = self.bin_dir / "qjs"
-        try:
-            if self.qjs.exists():
-                self.qjs.chmod(0o755)
-        except OSError:
-            pass
+        self.ytdlp = self.bin_dir / "yt-dlp"            # run by Python, so it needs no permissions
+        self.qjs = runnable_copy(self.bin_dir / "qjs", tools_dir)
 
     def _ytdlp_base(self) -> list:
         cmd = [sys.executable or "python3", str(self.ytdlp), "--no-warnings", "--no-progress"]
-        if self.qjs.exists():
+        if self.qjs is not None:
             cmd += ["--js-runtimes", f"quickjs:{self.qjs}"]
         return cmd
 

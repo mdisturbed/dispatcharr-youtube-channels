@@ -23,7 +23,7 @@ except ImportError:                     # run directly by the tests
 
 class Plugin:
     name = "YouTube Channels"
-    version = "0.3.0"
+    version = "0.3.1"
     description = ("Turns each listed YouTube channel into a TV-style channel that loops its "
                    "newest videos from files stored on this server, with guide data.")
     author = "mdisturbed"
@@ -50,9 +50,12 @@ class Plugin:
         {"id": "skip_shorts", "label": "Skip Shorts (under 90 seconds)", "type": "boolean", "default": True},
         {"id": "max_hours", "label": "Longest video to fetch (hours)", "type": "number", "default": 4},
         {"id": "check_minutes", "label": "Check for new videos every (minutes)", "type": "number", "default": 60},
-        {"id": "storage_dir", "label": "Storage folder", "type": "string", "default": "/data/youtube-channels",
-         "help_text": ("A folder inside the container used only by this plugin. It must be empty "
-                       "the first time. Remove deletes it.")},
+        {"id": "storage_dir", "label": "Storage folder", "type": "string", "default": "",
+         "help_text": ("Leave empty to keep videos in Dispatcharr's own data folder for this "
+                       "plugin. To use another folder inside the container, such as a larger disk "
+                       "mapped in, enter its path; it must be empty the first time. Installs that "
+                       "already store videos in /data/youtube-channels keep using it. Remove "
+                       "deletes the folder in use.")},
         {"id": "port", "label": "Local port", "type": "number", "default": 8799,
          "help_text": "Used inside the container only. Change it only if something else uses it."},
     ]
@@ -74,12 +77,15 @@ class Plugin:
                      "message": "This deletes the channels this plugin created and its storage folder. It cannot be undone."}},
     ]
 
+    # external_dependencies: the release bundles yt-dlp and QuickJS and runs them. Nothing is
+    # installed. filesystem_write is still needed for a storage folder outside data_dir.
     capabilities = ["persistent_service", "network_listener", "subprocess", "outbound_network",
-                    "filesystem_write", "background_tasks"]
+                    "filesystem_write", "background_tasks", "external_dependencies"]
 
     def __init__(self) -> None:
         self._adapter_factory = Adapter.real
-        self._fetcher_factory = lambda code_dir: Fetcher(Path(code_dir) / "bin")
+        self._fetcher_factory = lambda code_dir, data_dir: Fetcher(
+            Path(code_dir) / "bin", tools_dir=(Path(data_dir) / "tools") if data_dir else None)
 
     # -- actions ---------------------------------------------------------------------------
     def run(self, action, params, context):
@@ -87,7 +93,8 @@ class Plugin:
         logger = context.get("logger")
         log = (lambda m: logger.info("youtube_channels: %s", m)) if logger else (lambda m: None)
         try:
-            cfg, errs = load_config(dict(context.get("settings") or {}))
+            data_dir = context.get("data_dir") or None
+            cfg, errs = load_config(dict(context.get("settings") or {}), data_dir)
             store = Store(cfg.storage_dir)
             if action == "status":
                 return {"status": "ok", "message": status_text(cfg, store)}
@@ -99,7 +106,7 @@ class Plugin:
             if action == "remove":
                 return {"status": "ok", "message": remove_all(cfg, store, adapter),
                         "_dispatcharr": {"refresh": "ui"}}
-            fetcher = self._fetcher_factory(context.get("code_dir") or Path(__file__).parent)
+            fetcher = self._fetcher_factory(context.get("code_dir") or Path(__file__).parent, data_dir)
             if action == "apply":
                 done, problems = apply_channels(cfg, errs, store, fetcher, adapter)
                 lines = done + [f"PROBLEM: {p}" for p in problems]
@@ -127,9 +134,11 @@ class Plugin:
         logger = context.get("logger")
         log = (lambda m: logger.info("youtube_channels: %s", m)) if logger else (lambda m: None)
         get_settings, dispatch = context["get_settings"], context["dispatch_scheduled_task"]
+        data_dir = context.get("data_dir") or None       # same storage as the actions use
 
         def target(stop_event):
-            run_service(stop_event=stop_event, get_settings=get_settings, dispatch=dispatch, log=log)
+            run_service(stop_event=stop_event, get_settings=get_settings, dispatch=dispatch, log=log,
+                        data_dir=data_dir)
 
         context["start_service"](target, name="youtube-channels")
 

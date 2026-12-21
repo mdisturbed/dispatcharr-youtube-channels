@@ -8,6 +8,9 @@ from pathlib import Path
 HANDLE_RE = re.compile(r"^@[A-Za-z0-9._-]{1,60}$")
 URL_RE = re.compile(r"^https?://(?:www\.|m\.)?youtube\.com/(@[A-Za-z0-9._-]{1,60})(?:/[^=\s]*)?$", re.I)
 HEIGHTS = (480, 720, 1080, 1440, 2160)
+MARKER = ".youtube-channels"                    # file that marks a folder as this plugin's
+LEGACY_STORAGE = Path("/data/youtube-channels")  # the default before 0.3.1
+LIBRARY_SUBDIR = "library"                      # videos and state inside Dispatcharr's data_dir
 
 
 @dataclass(frozen=True)
@@ -89,7 +92,25 @@ def _bool(raw, default):
     return str(raw).strip().lower() in ("1", "true", "yes", "on")
 
 
-def load_config(settings: dict):
+def resolve_storage(setting, data_dir=None, legacy=None) -> Path:
+    """Where videos and state live.
+
+    A folder entered in settings always wins. Left empty, an install that already stores
+    videos in the old default folder keeps using it, so nothing is lost or moved; otherwise
+    the plugin uses a folder inside Dispatcharr's own data directory for this plugin.
+    """
+    chosen = str(setting or "").strip()
+    if chosen:
+        return Path(chosen)
+    legacy = Path(legacy) if legacy is not None else LEGACY_STORAGE
+    if (legacy / MARKER).exists():
+        return legacy
+    if data_dir:
+        return Path(data_dir) / LIBRARY_SUBDIR
+    return legacy
+
+
+def load_config(settings: dict, data_dir=None, legacy=None):
     settings = settings or {}
     errs: list = []
     channels, ch_errs = parse_channel_lines(str(settings.get("channels") or ""))
@@ -108,7 +129,7 @@ def load_config(settings: dict):
         skip_shorts=_bool(settings.get("skip_shorts"), True),
         max_seconds=_num(settings, "max_hours", 4, 1, 24, errs) * 3600,
         check_minutes=_num(settings, "check_minutes", 60, 15, 1440, errs),
-        storage_dir=Path(str(settings.get("storage_dir") or "").strip() or "/data/youtube-channels"),
+        storage_dir=resolve_storage(settings.get("storage_dir"), data_dir, legacy),
         port=_num(settings, "port", 8799, 1024, 65535, errs),
     )
     return cfg, errs
