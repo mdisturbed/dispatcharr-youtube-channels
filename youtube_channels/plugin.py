@@ -23,7 +23,7 @@ except ImportError:                     # run directly by the tests
 
 class Plugin:
     name = "YouTube Channels"
-    version = "0.2.0"
+    version = "0.3.0"
     description = ("Turns each listed YouTube channel into a TV-style channel that loops its "
                    "newest videos from files stored on this server, with guide data.")
     author = "mdisturbed"
