@@ -1,4 +1,6 @@
-from ytc.config import ChannelSpec, load_config, parse_channel_lines
+from pathlib import Path
+
+from ytc.config import MARKER, ChannelSpec, load_config, parse_channel_lines, resolve_storage
 
 
 def test_parses_handles_and_pins():
@@ -49,3 +51,30 @@ def test_higher_resolutions_are_accepted():
     for h in (1440, 2160):
         cfg, errs = load_config({"max_height": str(h)})
         assert cfg.max_height == h and errs == []
+
+
+def test_storage_setting_always_wins(tmp_path):
+    assert resolve_storage(" /mnt/big ", tmp_path / "data", tmp_path / "legacy") == Path("/mnt/big")
+
+
+def test_empty_storage_uses_data_dir_library(tmp_path):
+    cfg, errs = load_config({"storage_dir": ""}, tmp_path / "data", tmp_path / "legacy")
+    assert errs == [] and cfg.storage_dir == tmp_path / "data" / "library"
+
+
+def test_existing_videos_in_old_default_folder_are_kept_in_place(tmp_path):
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / MARKER).write_text("ours")
+    assert resolve_storage("", tmp_path / "data", legacy) == legacy
+
+
+def test_old_default_folder_that_is_not_ours_is_not_adopted(tmp_path):
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "something").write_text("x")
+    assert resolve_storage("", tmp_path / "data", legacy) == tmp_path / "data" / "library"
+
+
+def test_without_a_data_dir_the_old_default_is_used(tmp_path):
+    assert resolve_storage("", None, tmp_path / "legacy") == tmp_path / "legacy"

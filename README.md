@@ -29,7 +29,7 @@ The plugin records the ID of every channel, stream, logo and guide entry it crea
 | Skip Shorts | on | Skips videos under 90 seconds |
 | Longest video to fetch (hours) | 4 | |
 | Check for new videos every (minutes) | 60 | |
-| Storage folder | /data/youtube-channels | A folder inside the container used only by this plugin |
+| Storage folder | empty | Empty keeps videos in Dispatcharr's data folder for this plugin. Or enter a container path, such as a larger disk mapped in; it must be empty the first time |
 | Local port | 8799 | Inside the container only |
 
 ## Actions
@@ -46,13 +46,15 @@ The plugin records the ID of every channel, stream, logo and guide entry it crea
 
 1. Take a Dispatcharr backup.
 2. Download `youtube_channels-<version>.zip` from this repository's [Releases](https://github.com/mdisturbed/dispatcharr-youtube-channels/releases). On Dispatcharr's Plugins page choose Import, pick the zip, enable the plugin and accept the listed capabilities.
-3. Set the storage folder. To keep videos outside Dispatcharr's own data folder, map a host folder into the container first and use the container-side path.
+3. Optional: set the storage folder. Left empty, videos go in Dispatcharr's own data folder for this plugin. To keep them on another disk, map a host folder into the container first and enter the container-side path.
 4. List your channels, press Preview, then Apply, then Refresh.
 
 If streams do not start after the first Apply, restart the Dispatcharr container once so its background service picks the plugin up.
 
 ## Good to know
 
+- Upgrading from 0.3.0 or earlier: an install that already stores videos in `/data/youtube-channels` keeps using that folder when the storage setting is empty, so nothing is moved or lost.
+- The release bundles yt-dlp and QuickJS (see `THIRD_PARTY_NOTICES.md`), which is why the plugin declares `external_dependencies`. Nothing is installed. QuickJS is copied into the plugin's data folder and made executable there; the code folder is never changed.
 - The first fetch of a channel takes a while: each video is downloaded and converted.
 - A viewer who is already watching keeps the playlist from when they tuned in; a newly added video appears for them after they re-tune.
 - Fetching video from YouTube is against YouTube's terms of service. Whether to use this is your decision.

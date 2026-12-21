@@ -16,7 +16,7 @@ def make(tmp_path, fetcher=None, channels="@foo"):
     models = fake_models()
     p = Plugin()
     p._adapter_factory = lambda: Adapter(models)
-    p._fetcher_factory = lambda code_dir: fetcher or FakeFetcher({"@foo": ups("a", "b")})
+    p._fetcher_factory = lambda code_dir, data_dir: fetcher or FakeFetcher({"@foo": ups("a", "b")})
     ctx = {"settings": {"channels": channels, "storage_dir": str(tmp_path / "yt")},
            "code_dir": str(ROOT), "data_dir": str(tmp_path / "data"),
            "logger": logging.getLogger("test"), "report_progress": lambda pct, msg: None}
@@ -29,7 +29,8 @@ def test_manifest_matches_the_plugin_class():
     assert (man["name"], man["version"]) == (Plugin.name, Plugin.version)
     assert man["fields"] == Plugin.fields and man["actions"] == Plugin.actions
     assert set(man["capabilities"]) == {"persistent_service", "network_listener", "subprocess",
-                                        "outbound_network", "filesystem_write", "background_tasks"}
+                                        "outbound_network", "filesystem_write", "background_tasks",
+                                        "external_dependencies"}
     assert man["min_dispatcharr_version"] == "v0.34.0"
 
 
@@ -39,7 +40,7 @@ def test_fields_cover_every_setting_with_spec_defaults():
                           "skip_shorts", "max_hours", "check_minutes", "storage_dir", "port"}
     assert (by_id["group"]["default"], by_id["start_number"]["default"], by_id["keep"]["default"]) == ("YouTube", 3000, 20)
     assert (by_id["cap_gb"]["default"], by_id["max_height"]["default"], by_id["port"]["default"]) == (50, "720", 8799)
-    assert by_id["storage_dir"]["default"] == "/data/youtube-channels" and by_id["skip_shorts"]["default"] is True
+    assert by_id["storage_dir"]["default"] == "" and by_id["skip_shorts"]["default"] is True
 
 
 def test_actions_and_confirmation():
@@ -102,6 +103,7 @@ def test_leader_hook_starts_exactly_one_service(tmp_path, monkeypatch):
     started, ran = [], {}
     monkeypatch.setattr(plugin_module, "run_service", lambda **kw: ran.update(kw))
     ctx = {"get_settings": lambda: {"channels": "@foo"}, "logger": logging.getLogger("test"),
+           "data_dir": str(tmp_path / "data"),
            "dispatch_scheduled_task": lambda a, p: "task-1",
            "start_service": lambda target, name=None: started.append((target, name))}
     p = Plugin()
@@ -111,10 +113,37 @@ def test_leader_hook_starts_exactly_one_service(tmp_path, monkeypatch):
     started[0][0](stop)
     assert ran["stop_event"] is stop and ran["get_settings"] is ctx["get_settings"]
     assert ran["dispatch"] is ctx["dispatch_scheduled_task"]
+    assert ran["data_dir"] == ctx["data_dir"]          # the service uses the same storage as actions
     assert p.on_leader_lost(ctx) is None and p.stop(ctx) is None
 
 
 def test_resolution_choices_and_version():
     f = next(f for f in Plugin.fields if f.get("id") == "max_height")
     assert [o["value"] for o in f["options"]] == ["480", "720", "1080", "1440", "2160"]
-    assert "720p" not in f["help_text"] and Plugin.version == "0.3.0"
+    assert "720p" not in f["help_text"] and Plugin.version == "0.3.1"
+
+
+def test_empty_storage_setting_uses_dispatcharrs_data_dir(tmp_path, monkeypatch):
+    import ytc.config as config
+    monkeypatch.setattr(config, "LEGACY_STORAGE", tmp_path / "legacy")
+    p, ctx, _ = make(tmp_path)
+    ctx["settings"] = {"channels": "@foo"}             # storage folder left empty
+    assert p.run("apply", {}, ctx)["status"] == "ok"
+    lib = tmp_path / "data" / "library"
+    assert (lib / ".youtube-channels").exists() and not (tmp_path / "legacy").exists()
+    assert p.run("refresh", {}, ctx)["status"] == "ok"
+    assert str(lib) in p.run("status", {}, ctx)["message"]
+    p.run("remove", {}, ctx)
+    assert not lib.exists() and (tmp_path / "data").exists()
+
+
+def test_fetcher_runs_quickjs_from_the_data_dir(tmp_path):
+    p = Plugin()
+    code = tmp_path / "code"
+    (code / "bin").mkdir(parents=True)
+    (code / "bin" / "yt-dlp").write_text("#!zip")
+    (code / "bin" / "qjs").write_text("elf")
+    (code / "bin" / "qjs").chmod(0o644)
+    f = p._fetcher_factory(str(code), str(tmp_path / "data"))
+    assert f.qjs == tmp_path / "data" / "tools" / "qjs"
+    assert (code / "bin" / "qjs").stat().st_mode & 0o777 == 0o644   # code folder untouched

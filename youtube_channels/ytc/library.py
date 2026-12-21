@@ -6,10 +6,9 @@ import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .config import key
+from .config import MARKER, key
 from .schedule import Item, now_playing, reanchor
 
-MARKER = ".youtube-channels"
 MEDIA_EXT = (".ts", ".mp4", ".webm", ".mkv", ".m4a", ".mov")
 PARTIAL_HINTS = (".part", ".tmp", ".ytdl")
 

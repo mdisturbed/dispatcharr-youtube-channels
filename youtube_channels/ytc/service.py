@@ -422,11 +422,11 @@ class _Either:
 
 def run_service(stop_event, get_settings, dispatch, log, clock=time.time,
                 first_refresh_after: float = 60.0, idle_wait: float = 5.0, poll: float = 1.0,
-                on_bound=None) -> None:
+                on_bound=None, data_dir=None) -> None:
     """The leader's long-running loop: serve streams and queue the hourly refresh."""
     while not stop_event.is_set():
         try:
-            cfg, _ = load_config(get_settings() or {})
+            cfg, _ = load_config(get_settings() or {}, data_dir)
             store = Store(cfg.storage_dir)
             enabled = store.read().enabled
         except Exception as exc:
@@ -471,7 +471,7 @@ def run_service(stop_event, get_settings, dispatch, log, clock=time.time,
             if now >= state["next_check"]:
                 state["next_check"] = now + 15
                 try:
-                    new, _ = load_config(get_settings() or {})
+                    new, _ = load_config(get_settings() or {}, data_dir)
                     if (new.port, new.storage_dir) != (cfg.port, cfg.storage_dir) \
                             or not Store(new.storage_dir).read().enabled:
                         restart.set()

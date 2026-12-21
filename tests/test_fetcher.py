@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from ytc.config import load_config
-from ytc.fetcher import FetchError, Fetcher, Upload, convert_args
+from ytc.fetcher import FetchError, Fetcher, Upload, convert_args, runnable_copy
 
 CFG, _ = load_config({})
 HAVE_FFMPEG = shutil.which("ffmpeg") is not None
@@ -57,7 +57,7 @@ def fetcher(tmp_path, run):
     b.mkdir(exist_ok=True)
     (b / "yt-dlp").write_text("#!zip")
     (b / "qjs").write_text("elf")
-    return Fetcher(b, run=run)
+    return Fetcher(b, run=run, tools_dir=tmp_path / "tools")
 
 
 def test_list_uploads_builds_the_documented_command(tmp_path):
@@ -66,7 +66,7 @@ def test_list_uploads_builds_the_documented_command(tmp_path):
     a = run.calls[0]
     assert a[1].endswith("bin/yt-dlp") and "--flat-playlist" in a and "--dump-json" in a
     assert a[a.index("--playlist-end") + 1] == "20"
-    assert a[a.index("--js-runtimes") + 1] == f"quickjs:{tmp_path}/bin/qjs"
+    assert a[a.index("--js-runtimes") + 1] == f"quickjs:{tmp_path}/tools/qjs"
     assert a[-1] == "https://www.youtube.com/@x/videos"
     assert ups == [Upload("v1", "One", "d1", 600.0, False), Upload("v2", "Two", "", 45.0, False),
                    Upload("v3", "Live", "", None, True)]
@@ -214,3 +214,41 @@ def test_failed_refetch_leaves_the_stored_copy_alone(tmp_path):
         fetcher(tmp_path, FakeRun(fail_on="ffmpeg", stderr="Invalid data")).fetch(
             Upload("v1", "One", "", 600.0, False), CFG, dest)
     assert [p.name for p in dest.iterdir()] == ["v1.ts"] and (dest / "v1.ts").read_bytes() == b"old copy"
+
+
+def test_quickjs_copy_is_executable_and_code_folder_is_left_alone(tmp_path):
+    src = tmp_path / "bin" / "qjs"
+    src.parent.mkdir()
+    src.write_bytes(b"v1")
+    src.chmod(0o644)
+    dst = runnable_copy(src, tmp_path / "tools")
+    assert dst == tmp_path / "tools" / "qjs" and dst.read_bytes() == b"v1"
+    assert dst.stat().st_mode & 0o111 and src.stat().st_mode & 0o777 == 0o644
+
+
+def test_quickjs_copy_is_refreshed_when_the_bundled_file_changes(tmp_path):
+    src = tmp_path / "qjs"
+    src.write_bytes(b"v1")
+    runnable_copy(src, tmp_path / "tools")
+    src.write_bytes(b"v2")
+    dst = runnable_copy(src, tmp_path / "tools")
+    assert dst.read_bytes() == b"v2" and dst.stat().st_mode & 0o111
+    assert sorted(p.name for p in (tmp_path / "tools").iterdir()) == ["qjs"]
+
+
+def test_lost_execute_bit_on_the_copy_is_restored(tmp_path):
+    src = tmp_path / "qjs"
+    src.write_bytes(b"v1")
+    dst = runnable_copy(src, tmp_path / "tools")
+    dst.chmod(0o644)
+    assert runnable_copy(src, tmp_path / "tools").stat().st_mode & 0o111
+
+
+def test_no_data_dir_means_no_javascript_runtime(tmp_path):
+    run = FakeRun()
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "yt-dlp").write_text("#!zip")
+    (b / "qjs").write_text("elf")
+    Fetcher(b, run=run).list_uploads("@x", 5)
+    assert "--js-runtimes" not in run.calls[0]
