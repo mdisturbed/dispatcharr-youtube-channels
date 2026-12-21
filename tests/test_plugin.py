@@ -117,4 +117,4 @@ def test_leader_hook_starts_exactly_one_service(tmp_path, monkeypatch):
 def test_resolution_choices_and_version():
     f = next(f for f in Plugin.fields if f.get("id") == "max_height")
     assert [o["value"] for o in f["options"]] == ["480", "720", "1080", "1440", "2160"]
-    assert "720p" not in f["help_text"] and Plugin.version == "0.2.0"
+    assert "720p" not in f["help_text"] and Plugin.version == "0.3.0"
