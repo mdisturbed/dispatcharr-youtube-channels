@@ -1,5 +1,6 @@
 import json
 import logging
+import struct
 import threading
 from pathlib import Path
 
@@ -120,7 +121,7 @@ def test_leader_hook_starts_exactly_one_service(tmp_path, monkeypatch):
 def test_resolution_choices_and_version():
     f = next(f for f in Plugin.fields if f.get("id") == "max_height")
     assert [o["value"] for o in f["options"]] == ["480", "720", "1080", "1440", "2160"]
-    assert "720p" not in f["help_text"] and Plugin.version == "0.3.1"
+    assert "720p" not in f["help_text"] and Plugin.version == "0.3.2"
 
 
 def test_empty_storage_setting_uses_dispatcharrs_data_dir(tmp_path, monkeypatch):
@@ -147,3 +148,10 @@ def test_fetcher_runs_quickjs_from_the_data_dir(tmp_path):
     f = p._fetcher_factory(str(code), str(tmp_path / "data"))
     assert f.qjs == tmp_path / "data" / "tools" / "qjs"
     assert (code / "bin" / "qjs").stat().st_mode & 0o777 == 0o644   # code folder untouched
+
+
+def test_logo_is_a_square_png_beside_plugin_py():
+    # Dispatcharr shows logo.png from the plugin's own folder on its Plugins page.
+    data = (Path(plugin_module.__file__).parent / "logo.png").read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", data[16:24]) == (512, 512)
